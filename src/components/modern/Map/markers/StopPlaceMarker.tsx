@@ -31,6 +31,7 @@ import { useCanEditOnMap } from "../hooks/useCanEditOnMap";
 import { useCheckedMove } from "../hooks/useCheckedMove";
 import { useMapCurrentStop } from "../hooks/useMapCurrentStop";
 import { useMarkerScale } from "../hooks/useMarkerScale";
+import { useOverlapLift } from "../hooks/useOverlapLift";
 import { MarkerCoordinatesDialog } from "./MarkerCoordinatesDialog";
 import { ParentChildMarker } from "./ParentChildMarker";
 import { StopPlacePopup } from "./StopPlacePopup";
@@ -43,6 +44,13 @@ const ICON_SIZE = 24;
  * above its children, so the "MM" label stays readable where the circles overlap. */
 const PARENT_MARKER_SIZE = 32;
 const PARENT_MARKER_Z_INDEX = 2;
+
+/* A stop usually sits on its quays' centroid, so a one-quay stop shares the
+ * quay's exact coordinate. When a quay is under the stop marker on screen, the
+ * marker is drawn above it, with a stem down to the stop's real coordinate. */
+const QUAY_SIZE = 32;
+const LIFT_GAP = 6;
+const STEM_WIDTH = 2;
 
 export const StopPlaceMarker = () => {
   const dispatch = useAppDispatch();
@@ -65,13 +73,20 @@ export const StopPlaceMarker = () => {
   const { pendingPosition, moveTo } = useCheckedMove((position) =>
     dispatch(moveStopIfAllowed(position)),
   );
+  const isParent = !!current?.isParent;
+  const markerSize = isParent ? PARENT_MARKER_SIZE : MARKER_SIZE;
+  const overlapDistance = ((markerSize + QUAY_SIZE) / 2) * scale;
+  const isLifted = useOverlapLift(
+    pendingPosition ?? current?.location,
+    (current?.quays ?? []).map((quay) => quay.location),
+    overlapDistance,
+  );
 
   if (!current?.location) return null;
 
   const [lat, lng] = pendingPosition ?? current.location;
-  const isParent = !!current.isParent;
   const hasUnsavedFields = isStatusEnabled && dirtyKeys.size > 0;
-  const markerSize = isParent ? PARENT_MARKER_SIZE : MARKER_SIZE;
+  const liftPx = Math.round(overlapDistance + LIFT_GAP * scale);
   const multimodalColor =
     theme.palette.multimodal?.main ?? theme.palette.primary.main;
   const multimodalContrastText =
@@ -104,8 +119,24 @@ export const StopPlaceMarker = () => {
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
         anchor="center"
-        style={{ zIndex: PARENT_MARKER_Z_INDEX }}
+        offset={isLifted && !isDragging ? [0, -liftPx] : [0, 0]}
+        style={isParent ? { zIndex: PARENT_MARKER_Z_INDEX } : undefined}
       >
+        {isLifted && !isDragging && (
+          <Box
+            sx={{
+              position: "absolute",
+              left: "50%",
+              top: "50%",
+              width: STEM_WIDTH,
+              height: liftPx,
+              transform: "translateX(-50%)",
+              bgcolor: isParent ? multimodalColor : "primary.main",
+              boxShadow: "0 1px 2px rgba(0,0,0,0.4)",
+              pointerEvents: "none",
+            }}
+          />
+        )}
         <Tooltip title={current.name || ""} placement="top" arrow>
           <Box
             onClick={(e) => {

@@ -43,6 +43,8 @@ const LABEL_FONT_REM = 0.75;
 const QUAY_ORBIT_OFFSET = 4;
 /** Shared with QuayItem's row transition and MarkerPopup's popup timeout, so focus-change feels like one motion. */
 const FOCUS_TRANSITION_MS = 200;
+/** Above the stop marker and the multimodal parent, so the quay being worked on is never hidden. */
+const RAISED_Z_INDEX = 3;
 
 interface QuayMarkerItemProps {
   quay: MapQuay;
@@ -72,6 +74,7 @@ export const QuayMarkerItem = ({
   const [isEditingBearing, setIsEditingBearing] = useState(false);
   const [isEditingCoordinates, setIsEditingCoordinates] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
   const crosshairRef = useRef<CrosshairSetting>("none");
   const scale = useMarkerScale();
   const isStatusEnabled = useElementStatusEnabled();
@@ -135,13 +138,22 @@ export const QuayMarkerItem = ({
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
         anchor="center"
+        style={
+          focused || isHovered || isDragging
+            ? { zIndex: RAISED_Z_INDEX }
+            : undefined
+        }
       >
         {showCrosshair ? (
           <DragCrosshair
             type={crosshairRef.current as Exclude<CrosshairSetting, "none">}
           />
         ) : (
-          <Box sx={{ position: "relative", display: "inline-flex" }}>
+          <Box
+            onMouseEnter={() => setIsHovered(true)}
+            onMouseLeave={() => setIsHovered(false)}
+            sx={{ position: "relative", display: "inline-flex" }}
+          >
             {showCompassBearing && hasBearing && !isEditingBearing && (
               <NavigationIcon
                 sx={{
