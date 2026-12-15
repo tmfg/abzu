@@ -51,6 +51,7 @@ const PARENT_MARKER_Z_INDEX = 2;
 const QUAY_SIZE = 32;
 const LIFT_GAP = 6;
 const STEM_WIDTH = 2;
+const NO_OFFSET: [number, number] = [0, 0];
 
 export const StopPlaceMarker = () => {
   const dispatch = useAppDispatch();
@@ -87,6 +88,7 @@ export const StopPlaceMarker = () => {
   const [lat, lng] = pendingPosition ?? current.location;
   const hasUnsavedFields = isStatusEnabled && dirtyKeys.size > 0;
   const liftPx = Math.round(overlapDistance + LIFT_GAP * scale);
+  const liftedOffset: [number, number] = [0, -liftPx];
   const multimodalColor =
     theme.palette.multimodal?.main ?? theme.palette.primary.main;
   const multimodalContrastText =
@@ -119,10 +121,10 @@ export const StopPlaceMarker = () => {
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
         anchor="center"
-        offset={isLifted && !isDragging ? [0, -liftPx] : [0, 0]}
+        offset={isLifted ? liftedOffset : NO_OFFSET}
         style={isParent ? { zIndex: PARENT_MARKER_Z_INDEX } : undefined}
       >
-        {isLifted && !isDragging && (
+        {isLifted && !showCrosshair && (
           <Box
             sx={{
               position: "absolute",
@@ -188,9 +190,16 @@ export const StopPlaceMarker = () => {
           </Box>
         </Tooltip>
         {showCrosshair && (
-          <DragCrosshair
-            type={crosshairRef.current as Exclude<CrosshairSetting, "none">}
-          />
+          <Box
+            sx={{
+              display: "flex",
+              transform: isLifted ? `translateY(${liftPx}px)` : undefined,
+            }}
+          >
+            <DragCrosshair
+              type={crosshairRef.current as Exclude<CrosshairSetting, "none">}
+            />
+          </Box>
         )}
       </Marker>
 
